@@ -1,0 +1,2 @@
+# 22f3000448_MLOPS_WEEKLY_ASSIGNMENT
+Mlops assignment
