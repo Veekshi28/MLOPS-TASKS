@@ -1,6 +1,6 @@
 {
-    "accuracy": 0.9062,
-    "training_samples": 128,
-    "testing_samples": 32,
-    "total_samples": 160
+    "accuracy": 0.9412,
+    "training_samples": 136,
+    "testing_samples": 34,
+    "total_samples": 170
 }
