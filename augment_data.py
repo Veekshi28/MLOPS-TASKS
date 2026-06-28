@@ -7,7 +7,7 @@ df = pd.read_csv(DATA_PATH)
 print(f"Original rows: {len(df)}")
 
 # Simulate new incoming data by duplicating 10 random samples
-new_rows = df.sample(n=10, random_state=42)
+new_rows = df.sample(n=10, random_state=100)
 
 df = pd.concat([df, new_rows], ignore_index=True)
 
