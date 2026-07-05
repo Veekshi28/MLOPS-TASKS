@@ -1,0 +1,6 @@
+#!/home/jupyter/22f3000448_MLOPS_WEEKLY_ASSIGNMENT/.env/bin/python
+import sys
+from dotenv.__main__ import cli
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(cli())
