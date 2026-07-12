@@ -1,3 +1,4 @@
+
 name: IRIS CI Pipeline
 
 on:
@@ -6,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
   pull-requests: write
 
 jobs:
