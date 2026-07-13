@@ -6,9 +6,12 @@ on:
   pull_request:
 
 permissions:
-  contents: read
-  id-token: write
+  contents: write
   pull-requests: write
+  checks: write
+  issues: write  
+  id-token: write
+  
 
 jobs:
   test:
