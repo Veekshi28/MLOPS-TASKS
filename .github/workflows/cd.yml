@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Authenticate to Google Cloud
@@ -31,8 +31,12 @@ jobs:
           workload_identity_provider: projects/556613789848/locations/global/workloadIdentityPools/github-pool/providers/github-provider
           service_account: github-actions@mlops-course-500310.iam.gserviceaccount.com
 
-      - name: Setup gcloud
+      - name: Setup Google Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
+
+      - name: Install GKE Auth Plugin
+        run: |
+          gcloud components install gke-gcloud-auth-plugin --quiet
 
       - name: Configure Docker
         run: |
@@ -48,9 +52,17 @@ jobs:
 
       - name: Get GKE Credentials
         run: |
-          gcloud container clusters get-credentials ${{ env.GKE_CLUSTER }} --region ${{ env.GKE_REGION }}
+          export USE_GKE_GCLOUD_AUTH_PLUGIN=True
+          gcloud container clusters get-credentials ${{ env.GKE_CLUSTER }} \
+            --region ${{ env.GKE_REGION }}
 
       - name: Deploy to GKE
         run: |
+          export USE_GKE_GCLOUD_AUTH_PLUGIN=True
           kubectl apply -f k8s/deployment.yaml
           kubectl apply -f k8s/service.yaml
+
+      - name: Verify Deployment
+        run: |
+          kubectl get pods
+          kubectl get svc
