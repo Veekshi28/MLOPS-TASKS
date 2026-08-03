@@ -3,7 +3,7 @@ name: CD
 on:
   push:
     branches:
-      - week_6
+      - week_7
 
 permissions:
   contents: read
@@ -11,11 +11,11 @@ permissions:
 
 env:
   PROJECT_ID: mlops-course-500310
-  GAR_LOCATION: us-central1
+  GAR_LOCATION: us-east1
   GAR_REPOSITORY: iris-repo
   IMAGE_NAME: iris-api
   GKE_CLUSTER: iris-cluster
-  GKE_REGION: us-central1
+  GKE_REGION: us-east1
 
 jobs:
   deploy:
@@ -36,19 +36,22 @@ jobs:
 
       - name: Install GKE Auth Plugin
         run: |
-          gcloud components install gke-gcloud-auth-plugin --quiet
+          sudo apt-get update
+          sudo apt-get install -y google-cloud-cli-gke-gcloud-auth-plugin
 
       - name: Configure Docker
         run: |
-          gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+          gcloud auth configure-docker us-east1-docker.pkg.dev --quiet
 
       - name: Build Docker Image
         run: |
-          docker build -t us-central1-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.GAR_REPOSITORY }}/${{ env.IMAGE_NAME }}:latest .
+          docker build \
+            -t us-east1-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.GAR_REPOSITORY }}/${{ env.IMAGE_NAME }}:latest .
 
       - name: Push Docker Image
         run: |
-          docker push us-central1-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.GAR_REPOSITORY }}/${{ env.IMAGE_NAME }}:latest
+          docker push \
+            us-east1-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.GAR_REPOSITORY }}/${{ env.IMAGE_NAME }}:latest
 
       - name: Get GKE Credentials
         run: |
@@ -58,11 +61,37 @@ jobs:
 
       - name: Deploy to GKE
         run: |
-          export USE_GKE_GCLOUD_AUTH_PLUGIN=True
           kubectl apply -f k8s/deployment.yaml
           kubectl apply -f k8s/service.yaml
+          kubectl apply -f k8s/hpa.yaml
+
+      - name: Wait for Deployment
+        run: |
+          kubectl rollout status deployment/iris-api --timeout=300s
+
+      - name: Get External IP
+        run: |
+          for i in {1..30}; do
+            IP=$(kubectl get svc iris-api-service -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+            if [ ! -z "$IP" ]; then
+              echo "API_URL=http://$IP" >> $GITHUB_ENV
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+      - name: Install wrk
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wrk
+
+      - name: Stress Test
+        run: |
+          wrk -t4 -c1000 -d30s $API_URL/predict
 
       - name: Verify Deployment
         run: |
           kubectl get pods
           kubectl get svc
+          kubectl get hpa
