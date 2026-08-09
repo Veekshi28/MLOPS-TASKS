@@ -1,25 +1,40 @@
 import os
-import json
 import joblib
+import mlflow
+import mlflow.sklearn
 import pandas as pd
 
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score
+)
 
+mlflow.set_experiment("IRIS_MLSecOps")
 
-DATA_PATH = "data/iris.csv"
-MODEL_PATH = "models/iris_model.joblib"
-METRICS_PATH = "metrics/metrics.json"
+datasets = {
+    "0": "data/iris.csv",
+    "5": "data/iris_5.csv",
+    "10": "data/iris_10.csv",
+    "50": "data/iris_50.csv"
+}
 
+os.makedirs("models", exist_ok=True)
 
-def load_data():
-    df = pd.read_csv(DATA_PATH)
+for poison_level, dataset in datasets.items():
+
+    print("=" * 60)
+    print(f"Training using {dataset}")
+
+    df = pd.read_csv(dataset)
 
     X = df.drop("species", axis=1)
     y = df["species"]
 
-    return train_test_split(
+    X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
         test_size=0.2,
@@ -27,48 +42,72 @@ def load_data():
         stratify=y
     )
 
+    with mlflow.start_run(run_name=f"{poison_level}_percent_poison"):
 
-def train():
-    print("=" * 50)
-    print("Loading Dataset...")
-    X_train, X_test, y_train, y_test = load_data()
+        model = RandomForestClassifier(
+            n_estimators=100,
+            random_state=42
+        )
 
-    print(f"Training Samples : {len(X_train)}")
-    print(f"Testing Samples  : {len(X_test)}")
+        model.fit(X_train, y_train)
 
-    model = RandomForestClassifier(
-        n_estimators=100,
-        random_state=42
-    )
+        predictions = model.predict(X_test)
 
-    print("\nTraining Model...")
-    model.fit(X_train, y_train)
+        accuracy = accuracy_score(y_test, predictions)
+        precision = precision_score(
+            y_test,
+            predictions,
+            average="weighted"
+        )
+        recall = recall_score(
+            y_test,
+            predictions,
+            average="weighted"
+        )
+        f1 = f1_score(
+            y_test,
+            predictions,
+            average="weighted"
+        )
 
-    predictions = model.predict(X_test)
+        mlflow.log_param(
+            "poisoning_level",
+            poison_level
+        )
 
-    accuracy = accuracy_score(y_test, predictions)
+        mlflow.log_metric(
+            "accuracy",
+            accuracy
+        )
 
-    os.makedirs("models", exist_ok=True)
-    os.makedirs("metrics", exist_ok=True)
+        mlflow.log_metric(
+            "precision",
+            precision
+        )
 
-    joblib.dump(model, MODEL_PATH)
+        mlflow.log_metric(
+            "recall",
+            recall
+        )
 
-    metrics = {
-        "accuracy": round(float(accuracy), 4),
-        "training_samples": len(X_train),
-        "testing_samples": len(X_test),
-        "total_samples": len(X_train) + len(X_test)
-    }
+        mlflow.log_metric(
+            "f1_score",
+            f1
+        )
 
-    with open(METRICS_PATH, "w") as f:
-        json.dump(metrics, f, indent=4)
+        mlflow.sklearn.log_model(
+            model,
+            "model"
+        )
 
-    print("\nTraining Completed Successfully!")
-    print(f"Accuracy : {accuracy:.4f}")
-    print(f"Model saved to : {MODEL_PATH}")
-    print(f"Metrics saved to : {METRICS_PATH}")
-    print("=" * 50)
+        model_path = f"models/model_{poison_level}.joblib"
 
+        joblib.dump(model, model_path)
 
-if __name__ == "__main__":
-    train()
+        print(f"Accuracy : {accuracy:.4f}")
+        print(f"Precision: {precision:.4f}")
+        print(f"Recall   : {recall:.4f}")
+        print(f"F1 Score : {f1:.4f}")
+
+print("=" * 60)
+print("Finished all MLflow runs.")

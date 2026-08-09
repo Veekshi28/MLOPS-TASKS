@@ -12,3 +12,7 @@ __pycache__/
 .DS_Store
 venv/
 .venv/
+
+# Week 8 MLflow generated files
+mlruns/
+models/model_*.joblib
