@@ -1,4 +1,4 @@
-# MLOps Week 2 Assignment – Integrating DVC into the IRIS Pipeline
+# MLOps Week 11 Assignment – Prompt Injection and Guardrails
 
 ## Student Information
 
