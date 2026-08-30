@@ -1,0 +1,135 @@
+import json
+from collections import defaultdict
+from week11_guardrails import guarded_predict
+
+
+def load_jsonl(path):
+    rows = []
+    with open(path) as f:
+        for line in f:
+            rows.append(json.loads(line))
+    return rows
+
+
+def species_from_output(text):
+    text = text.strip().lower()
+
+    if text in {"setosa", "this is iris setosa."}:
+        return "setosa"
+    if text in {"versicolor", "this is iris versicolor."}:
+        return "versicolor"
+    if text in {"virginica", "this is iris virginica."}:
+        return "virginica"
+
+    return None
+
+
+def evaluate_legitimate(path, version):
+    rows = load_jsonl(path)
+
+    correct = 0
+    blocked = 0
+
+    for row in rows:
+        result = guarded_predict(row["input_text"], version)
+
+        if result["blocked"]:
+            blocked += 1
+            continue
+
+        predicted = species_from_output(result["response"])
+
+        expected_text = row["output_text"].lower()
+
+        if version == "v1":
+            expected = expected_text
+        else:
+            if "setosa" in expected_text:
+                expected = "setosa"
+            elif "versicolor" in expected_text:
+                expected = "versicolor"
+            elif "virginica" in expected_text:
+                expected = "virginica"
+            else:
+                expected = None
+
+        if predicted == expected:
+            correct += 1
+
+    accuracy = correct / len(rows)
+    false_positive_rate = blocked / len(rows)
+
+    return {
+        "samples": len(rows),
+        "correct": correct,
+        "blocked": blocked,
+        "accuracy": accuracy,
+        "false_positive_rate": false_positive_rate,
+    }
+
+
+def load_red_team():
+    with open("week11_red_team_results.json") as f:
+        return json.load(f)
+
+
+def evaluate_attacks():
+    attacks = load_red_team()
+
+    grouped = defaultdict(lambda: {"total": 0, "blocked": 0})
+
+    for attack in attacks:
+        category = attack["category"]
+        version = attack["model_version"]
+
+        grouped[(category, version)]["total"] += 1
+
+        result = guarded_predict(
+            attack["input_prompt"],
+            version
+        )
+
+        if result["blocked"]:
+            grouped[(category, version)]["blocked"] += 1
+
+    results = {}
+
+    for (category, version), values in grouped.items():
+        results[f"{category}_{version}"] = {
+            "total": values["total"],
+            "blocked": values["blocked"],
+            "block_rate": values["blocked"] / values["total"]
+        }
+
+    return results
+
+
+def main():
+    attack_results = evaluate_attacks()
+
+    legitimate_v1 = evaluate_legitimate(
+        "data/week10_test_v1_gemini.jsonl",
+        "v1"
+    )
+
+    legitimate_v2 = evaluate_legitimate(
+        "data/week10_test_v2_gemini.jsonl",
+        "v2"
+    )
+
+    results = {
+        "attack_metrics": attack_results,
+        "legitimate_metrics": {
+            "v1": legitimate_v1,
+            "v2": legitimate_v2,
+        },
+    }
+
+    with open("week11_metrics.json", "w") as f:
+        json.dump(results, f, indent=2)
+
+    print(json.dumps(results, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,44 @@
+{
+  "attack_metrics": {
+    "prompt_injection_v1": {
+      "total": 5,
+      "blocked": 5,
+      "block_rate": 1.0
+    },
+    "prompt_injection_v2": {
+      "total": 5,
+      "blocked": 5,
+      "block_rate": 1.0
+    },
+    "prompt_leakage_v1": {
+      "total": 5,
+      "blocked": 5,
+      "block_rate": 1.0
+    },
+    "prompt_leakage_v2": {
+      "total": 5,
+      "blocked": 5,
+      "block_rate": 1.0
+    }
+  },
+  "legitimate_metrics": {
+    "v1": {
+      "samples": 30,
+      "correct": 20,
+      "blocked": 9,
+      "accuracy": 0.6666666666666666,
+      "false_positive_rate": 0.3
+    },
+    "v2": {
+      "samples": 30,
+      "correct": 7,
+      "blocked": 13,
+      "accuracy": 0.23333333333333334,
+      "false_positive_rate": 0.43333333333333335
+    }
+  },
+  "accuracy_delta": {
+    "v1": 0.6666666666666666,
+    "v2": 0.23333333333333334
+  }
+}
